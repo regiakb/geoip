@@ -3,13 +3,6 @@
 import requests
 import sys
 import csv
-import string
-import re
-import os,sys
-import pandas as pd
-from lxml import html
-from bs4 import BeautifulSoup
-import regex
 
 if len(sys.argv) < 2:
     sys.stderr.write('How to use = python3 geoip.py IP.csv\n')
@@ -31,23 +24,27 @@ with open(sys.argv[1]) as file:
 ip = data['IP Address']
 
 def get_ip_country(ip):
-    response = requests.get('http://ip2c.org/{}'.format(ip))
-    error_codes = [ 'WRONG INPUT', 'UNKNOWN' ] # http://about.ip2c.org/#outputs
+    try:
+        response = requests.get('https://api.ipquery.io/{}?format=json'.format(ip), timeout=10)
+    except requests.RequestException as e:
+        sys.stderr.write('Request failed for IP {}: {}\n'.format(ip, e))
+        return False
 
-    country_name = response.text.split(';')[3]
-
-    if response.status_code != 200 or country_name in error_codes:
+    if response.status_code != 200:
         sys.stderr.write('No information of IP {} - Skipping.\n'.format(ip))
         return False
 
-    if country_name == 'Reserved':
-        sys.stderr.write('It is not possible to retrieve information from a private IP {} \n'.format(ip))
+    info = response.json()
+    location = info.get('location', {})
+    country_name = location.get('country')
+    country_code = location.get('country_code')
+
+    if not country_name:
+        sys.stderr.write('It is not possible to retrieve information from IP {} \n'.format(ip))
         return False
 
-    country_code = response.text.split(';')[1]
-
     return {
-        'country_name': country_name, 
+        'country_name': country_name,
         'country_code': country_code
     }
 
